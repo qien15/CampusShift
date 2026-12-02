@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7fb">
+  <title>CampusShift</title>
+  <link rel="stylesheet" href="cloud.css?v=2">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">✳</span> CampusShift</a>
+      <div class="topbar-actions"><span id="identity"></span><button id="signout" hidden>Sign out</button></div>
+    </div>
+  </header>
+  <main class="shell">
+    <p id="cloud-status" class="notice" role="status" aria-live="polite"></p>
+    <div id="cloud-view" aria-busy="true"><section class="panel"><h1>Opening CampusShift</h1><p>Connecting to your workspace…</p></section></div>
+  </main>
+  <script type="module" src="cloud.js?v=2"></script>
+</body>
+</html>

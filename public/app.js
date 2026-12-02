@@ -147,3 +147,4 @@ window.addEventListener('storage',e=>{if(e.key==='campusshift-v1'&&e.newValue){t
 $('close').onclick=()=>$('dialog').close();
 $('user').onchange=e=>{user=e.target.value;page=user==='employer'?'manage':'home';filters={location:'',query:'',date:'',type:'',rate:'',compatible:false};notify('');render()};
 render();
+
