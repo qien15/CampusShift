@@ -79,6 +79,8 @@ async function start() {
   const app = appSdk.initializeApp(firebaseConfig);
   const auth = authSdk.getAuth(app);
   const firestore = db.getFirestore(app);
+  const functionsSdk = await import(sdk + "firebase-functions.js");
+  const updateBooking = functionsSdk.httpsCallable(functionsSdk.getFunctions(app, "asia-southeast1"), "updateBooking");
   const doc = (collection, id) => db.doc(firestore, collection, id);
   const shifts = db.collection(firestore, "shifts");
   const applications = db.collection(firestore, "applications");
@@ -336,21 +338,18 @@ async function start() {
           ${application.status === "Pending" ? employer
             ? `<div class="actions"><button data-confirm="${id}">Confirm</button><button data-decline="${id}">Decline</button></div>`
             : `<button data-cancel="${id}">Cancel application</button>` : ""}
+          ${!employer && application.status === "Confirmed" && shift?.start.toMillis() > Date.now()
+            ? `<button data-release="${id}">Cancel confirmed shift</button>` : ""}
         </article>`;
       }).join("") : empty(filter ? "No matching applications" : "No applications yet", filter ? "Choose another status to see more." : employer ? "Applications will appear here when students apply." : "Find a shift and apply to start tracking it here.");
       for (const button of view.querySelectorAll("[data-confirm]")) button.onclick = handle(async () => {
-        const applicationRef = doc("applications", button.dataset.confirm);
-        await db.runTransaction(firestore, async (transaction) => {
-          const application = (await transaction.get(applicationRef)).data();
-          if (!application || application.status !== "Pending") throw Error("This application was already reviewed.");
-          const shiftRef = doc("shifts", application.shiftId);
-          const shift = (await transaction.get(shiftRef)).data();
-          if (!shift || shift.closed || shift.start.toMillis() <= Date.now()) throw Error("This shift is closed or has started.");
-          if (shift.filled >= shift.capacity) throw Error("All openings are already filled.");
-          transaction.update(shiftRef, { filled: shift.filled + 1, lastConfirmation: applicationRef.id });
-          transaction.update(applicationRef, { status: "Confirmed" });
-        });
+        await updateBooking({applicationId:button.dataset.confirm,action:"confirm"});
         status("Applicant confirmed.");
+      });
+      for (const button of view.querySelectorAll("[data-release]")) button.onclick = handle(async () => {
+        if (!confirm("Cancel this confirmed shift and release your place?")) return;
+        await updateBooking({applicationId:button.dataset.release,action:"cancel"});
+        status("Shift cancelled. Your place has been released.");
       });
       for (const [key, next] of [["decline", "Declined"], ["cancel", "Cancelled"]]) {
         for (const button of view.querySelectorAll(`[data-${key}]`)) button.onclick = handle(async () => {

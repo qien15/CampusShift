@@ -42,14 +42,6 @@ service cloud.firestore {
         s.filled is int && s.filled >= 0 && s.filled <= s.capacity &&
         s.closed is bool && s.lastConfirmation is string;
     }
-    function confirmShift(id, before, after) {
-      let app = appDoc(after.lastConfirmation);
-      return after.diff(before).affectedKeys().hasOnly(['filled', 'lastConfirmation']) &&
-        !before.closed && before.start > request.time &&
-        after.filled == before.filled + 1 &&
-        get(app).data.shiftId == id && get(app).data.owner == before.owner &&
-        get(app).data.status == 'Pending' && getAfter(app).data.status == 'Confirmed';
-    }
     match /shifts/{id} {
       allow read: if signed();
       allow create: if companyMember(request.resource.data.owner) &&
@@ -57,18 +49,9 @@ service cloud.firestore {
         request.resource.data.filled == 0 && request.resource.data.lastConfirmation == '';
       allow update: if companyMember(resource.data.owner) &&
         validShift(request.resource.data) &&
-        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['closed']) ||
-          confirmShift(id, resource.data, request.resource.data));
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['closed']);
     }
 
-    function confirmsApplication(id, a) {
-      let path = shiftDoc(a.shiftId);
-      let before = get(path).data;
-      let after = getAfter(path).data;
-      return before.owner == a.owner && !before.closed && before.start > request.time &&
-        after.lastConfirmation == id && after.filled == before.filled + 1 &&
-        after.filled <= before.capacity;
-    }
     match /applications/{id} {
       allow get: if signed() && (id.matches('^.+~' + me() + '$') ||
         companyMember(resource.data.owner));
@@ -90,9 +73,7 @@ service cloud.firestore {
       allow update: if signed() && resource.data.status == 'Pending' &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
         ((resource.data.student == me() && request.resource.data.status == 'Cancelled') ||
-         (companyMember(resource.data.owner) &&
-          (request.resource.data.status == 'Declined' ||
-           (request.resource.data.status == 'Confirmed' && confirmsApplication(id, resource.data)))));
+         (companyMember(resource.data.owner) && request.resource.data.status == 'Declined'));
     }
   }
 }
