@@ -1,0 +1,98 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function profile(uid) {
+      return /databases/$(database)/documents/profiles/$(uid);
+    }
+    function role(value) {
+      return signed() && get(profile(me())).data.role == value;
+    }
+    function companyMember(owner) {
+      return role('employer') && (me() == owner ||
+        exists(/databases/$(database)/documents/companies/$(owner)/staff/$(me())));
+    }
+    function shiftDoc(id) { return /databases/$(database)/documents/shifts/$(id); }
+    function appDoc(id) { return /databases/$(database)/documents/applications/$(id); }
+
+    match /profiles/{uid} {
+      allow get: if signed() && me() == uid;
+      allow create: if signed() && me() == uid &&
+        request.resource.data.keys().hasOnly(['role', 'name']) &&
+        request.resource.data.role in ['student', 'employer'] &&
+        request.resource.data.name is string &&
+        request.resource.data.name.size() > 0 &&
+        request.resource.data.name.size() <= 100;
+    }
+    match /companies/{owner}/staff/{uid} {
+      allow get: if signed() && (me() == uid || me() == owner);
+      allow list, create, delete: if signed() && me() == owner && role('employer');
+    }
+
+    function validShift(s) {
+      return s.keys().hasOnly(['owner', 'company', 'title', 'location', 'start',
+        'end', 'rate', 'capacity', 'filled', 'closed', 'lastConfirmation']) &&
+        s.owner is string && s.company is string && s.company.size() <= 100 &&
+        s.title is string && s.title.size() > 0 && s.title.size() <= 100 &&
+        s.location is string && s.location.size() > 0 && s.location.size() <= 150 &&
+        s.start is timestamp && s.end is timestamp && s.end > s.start &&
+        s.rate is number && s.rate > 0 && s.rate <= 10000 &&
+        s.capacity is int && s.capacity > 0 && s.capacity <= 500 &&
+        s.filled is int && s.filled >= 0 && s.filled <= s.capacity &&
+        s.closed is bool && s.lastConfirmation is string;
+    }
+    function confirmShift(id, before, after) {
+      let app = appDoc(after.lastConfirmation);
+      return after.diff(before).affectedKeys().hasOnly(['filled', 'lastConfirmation']) &&
+        !before.closed && before.start > request.time &&
+        after.filled == before.filled + 1 &&
+        get(app).data.shiftId == id && get(app).data.owner == before.owner &&
+        get(app).data.status == 'Pending' && getAfter(app).data.status == 'Confirmed';
+    }
+    match /shifts/{id} {
+      allow read: if signed();
+      allow create: if companyMember(request.resource.data.owner) &&
+        validShift(request.resource.data) && request.resource.data.start > request.time &&
+        request.resource.data.filled == 0 && request.resource.data.lastConfirmation == '';
+      allow update: if companyMember(resource.data.owner) &&
+        validShift(request.resource.data) &&
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['closed']) ||
+          confirmShift(id, resource.data, request.resource.data));
+    }
+
+    function confirmsApplication(id, a) {
+      let path = shiftDoc(a.shiftId);
+      let before = get(path).data;
+      let after = getAfter(path).data;
+      return before.owner == a.owner && !before.closed && before.start > request.time &&
+        after.lastConfirmation == id && after.filled == before.filled + 1 &&
+        after.filled <= before.capacity;
+    }
+    match /applications/{id} {
+      allow get: if signed() && (id.matches('^.+~' + me() + '$') ||
+        companyMember(resource.data.owner));
+      allow list: if signed() && (resource.data.student == me() ||
+        companyMember(resource.data.owner));
+      allow create: if role('student') &&
+        request.resource.data.keys().hasOnly(['shiftId', 'student', 'owner', 'name', 'status', 'created']) &&
+        request.resource.data.student == me() &&
+        request.resource.data.shiftId is string &&
+        id == request.resource.data.shiftId + '~' + me() &&
+        request.resource.data.name == get(profile(me())).data.name &&
+        request.resource.data.status == 'Pending' &&
+        request.resource.data.created == request.time &&
+        get(shiftDoc(request.resource.data.shiftId)).data.owner == request.resource.data.owner &&
+        get(shiftDoc(request.resource.data.shiftId)).data.closed == false &&
+        get(shiftDoc(request.resource.data.shiftId)).data.start > request.time &&
+        get(shiftDoc(request.resource.data.shiftId)).data.filled <
+          get(shiftDoc(request.resource.data.shiftId)).data.capacity;
+      allow update: if signed() && resource.data.status == 'Pending' &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
+        ((resource.data.student == me() && request.resource.data.status == 'Cancelled') ||
+         (companyMember(resource.data.owner) &&
+          (request.resource.data.status == 'Declined' ||
+           (request.resource.data.status == 'Confirmed' && confirmsApplication(id, resource.data)))));
+    }
+  }
+}

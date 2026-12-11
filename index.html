@@ -1,4 +1,27 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CampusShift</title><link rel="stylesheet" href="style.css">
-<aside><a class="brand" href="#">✳ CampusShift</a><label class="switch">Demo workspace<select id="user"><option value="amy">Amy · Student</option><option value="dan">Daniel · Student</option><option value="employer">Bloom Collective · Employer</option></select></label><nav id="nav"></nav><div class="sidefoot">Browser-local demo<br>Switch profiles to try both sides.</div></aside>
-<main><header><span id="context">Student workspace</span><button id="profile">Edit profile</button></header><section class="hero"><div><p id="eyebrow">WORK AROUND YOUR CLASSES</p><h1 id="title">Find your next shift.</h1><p id="subtitle">A little extra income. A schedule that fits.</p></div><div class="hero-art" aria-hidden="true"><span>FRI</span><strong>17:30</strong><small>YOU'RE AVAILABLE</small></div></section><div id="stats" class="stats"></div><section id="view"></section><p id="notice" role="status"></p></main>
-<dialog id="dialog"><form id="form"><div class="dialoghead"><h2 id="dialogtitle"></h2><button type="button" id="close" aria-label="Close">×</button></div><div id="fields"></div><p id="error" role="alert"></p><button class="primary">Save changes</button></form></dialog><script src="app.js"></script></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7fb">
+  <title>CampusShift</title>
+  <link rel="stylesheet" href="cloud.css?v=5">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">✳</span> CampusShift</a>
+      <div class="topbar-actions"><span id="identity"></span><button id="signout" hidden>Sign out</button></div>
+    </div>
+  </header>
+  <main class="shell">
+    <p id="cloud-status" class="notice" role="status" aria-live="polite"></p>
+    <div id="cloud-view" aria-busy="true"><section class="panel"><h1>Opening CampusShift</h1><p>Connecting to your workspace…</p></section></div>
+    <section id="catalog" class="panel">
+      <div class="panel-heading"><h2>Example shifts</h2><label>Location<select id="example-location"></select></label></div>
+      <div id="example-list" class="card-list"></div>
+    </section>
+  </main>
+  <script src="examples.js?v=5"></script><script type="module" src="cloud.js?v=5"></script>
+</body>
+</html>

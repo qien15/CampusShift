@@ -13,6 +13,14 @@ function initial(){
  {id:'promo',title:'Brand Promoter',type:'Retail',date,start:'08:00',end:'14:00',location:'Johor Bahru',address:'Information desk, Mid Valley Southkey',rate:15,capacity:2,description:'Introduce products to shoppers and assist with the pop-up booth.',closed:false}],applications:[]}
 }
 let data;try{data=JSON.parse(localStorage.getItem('campusshift-v1'))||initial()}catch{data=initial()}
+if (!data.examplesEdition) {
+  const ids = new Set(data.shifts.map(shift => shift.id));
+  for (const example of campusExamples) {
+    if (!ids.has(example.id)) data.shifts.push({...example,date:exampleDate(example.offset)});
+  }
+  data.examplesEdition = 1;
+  localStorage.setItem('campusshift-v1',JSON.stringify(data));
+}
 let user='amy',page='home',filters={location:'',query:'',date:'',type:'',rate:'',compatible:false};
 const normalizeLocation=value=>String(value||'').trim().replace(/\s+/g,' ').toLocaleLowerCase();
 function locationOptions(){return [...new Map([...data.shifts.flatMap(s=>[s.location,s.address]),data.people.employer.location].filter(v=>String(v||'').trim()).map(v=>[normalizeLocation(v),String(v).trim()])).values()].sort((a,b)=>a.localeCompare(b))}
@@ -147,3 +155,4 @@ window.addEventListener('storage',e=>{if(e.key==='campusshift-v1'&&e.newValue){t
 $('close').onclick=()=>$('dialog').close();
 $('user').onchange=e=>{user=e.target.value;page=user==='employer'?'manage':'home';filters={location:'',query:'',date:'',type:'',rate:'',compatible:false};notify('');render()};
 render();
+
